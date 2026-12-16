@@ -14,6 +14,15 @@ DMG         := $(BUILD_DIR)/WhisperSnapper-$(VERSION).dmg
 RELEASE_APP := $(DERIVED)/Build/Products/Release/$(APP_NAME).app
 DEBUG_APP   := $(DERIVED)/Build/Products/Debug/$(APP_NAME).app
 XCODEBUILD  := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -derivedDataPath $(DERIVED)
+LSREGISTER  := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+# Xcode rebuilds the files inside the .app but never updates the bundle folder's own date, and the
+# Dock caches icons by that date, so it kept showing the icon from the first build. Touching the
+# bundle and re-registering it makes macOS pick up the current icon.
+define refresh_bundle
+	touch "$(1)"
+	$(LSREGISTER) -f "$(1)"
+endef
 
 .PHONY: build run test clean project icon
 
@@ -25,6 +34,7 @@ $(PROJECT)/project.pbxproj: project.yml
 
 build: project
 	$(XCODEBUILD) -configuration Release build
+	$(call refresh_bundle,$(RELEASE_APP))
 	@rm -rf "$(BUILD_DIR)/dmg" "$(DMG)"
 	@mkdir -p "$(BUILD_DIR)/dmg"
 	cp -R "$(RELEASE_APP)" "$(BUILD_DIR)/dmg/"
@@ -35,6 +45,7 @@ build: project
 
 run: project
 	$(XCODEBUILD) -configuration Debug build
+	$(call refresh_bundle,$(DEBUG_APP))
 	open "$(DEBUG_APP)"
 
 test: project
